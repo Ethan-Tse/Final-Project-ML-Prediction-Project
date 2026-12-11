@@ -1,0 +1,4 @@
+American Community Survey 5-year estimates, 2023 release (U.S. Census Bureau), downloaded by hand from data.census.gov
+Target: B25103 median real estate taxes paid, owner-occupied housing units
+Tables used: B25103, B25077, B19013, B25035
+population is the 2020 Census count (P1), not an ACS table; 9 geographies have none because the ACS now uses Connecticut planning regions while the 2020 Census used counties

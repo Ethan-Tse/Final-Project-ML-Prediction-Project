@@ -1,0 +1,40 @@
+econ3916-final-project
+# Data
+
+County-level data for the property-tax prediction project. One row is one U.S. county or county equivalent (3,222 rows).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `acs_county.csv` | The merged data the notebooks read. Census "no estimate" codes are turned into missing values, and open-ended medians (such as `10,000+` or `1939-`) are turned into their limit and flagged. |
+| `ACS_DOWNLOAD.txt` | Provenance: the release, the target table and the tables used. |
+| `acs_county_model.csv` | The modelling data written by the EDA notebook: counties with a target, implausible values removed, log columns added. |
+
+## Source
+
+U.S. Census Bureau, downloaded by hand from data.census.gov on December 3, 2026:
+
+- American Community Survey (ACS) 5-year estimates, 2023 release: **B25103** (median real estate taxes paid, the target), **B25077** (median home value), **B19013** (median household income) and **B25035** (median year structure built).
+- 2020 Decennial Census table **P1**, used only for total population (`P1_001N`). It is a different survey from the ACS, and the ACS now uses Connecticut planning regions where the 2020 Census used counties, so the nine planning regions have no population.
+
+The tables were merged on the county code with a short Python script.
+
+## Columns
+
+| Column | Source | Meaning |
+|---|---|---|
+| `median_re_tax` | ACS B25103 | **Target.** Median real estate taxes paid by owner-occupied housing units ($ a year) |
+| `median_re_tax_moe` | ACS B25103 | Margin of error of the target (90% confidence) |
+| `median_home_value` | ACS B25077 | Median home value, owner-occupied units ($) |
+| `median_hh_income` | ACS B19013 | Median household income ($) |
+| `median_year_built` | ACS B25035 | Median year the housing structures were built |
+| `population` | Census 2020 P1 | Total population |
+| `state`, `county`, `geoid` | | State and county FIPS codes; `geoid` is the five-digit county code |
+| `*_open_high`, `*_open_low` | | True where the Census shows the median as an open-ended top (for example `10,000+`) or bottom (for example `200-`) category, so the number is a limit, not an estimate |
+
+## Notes
+
+- A missing value means the Census published no estimate for that county. 11 counties have no target value.
+- 16 counties have a median tax shown as `10,000+` and 21 as `200-`, so the target is cut off at both ends.
+- Estimates for small counties have large margins of error; see the EDA notebook.

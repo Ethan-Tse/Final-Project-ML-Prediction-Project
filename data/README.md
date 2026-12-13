@@ -1,4 +1,9 @@
 econ3916-final-project
+## Video
+[Watch the 3-minute brief]https://youtu.be/ao1aeCdH49k?si=7hdo5JPkASzc29Fr
+
+## Q&A
+Questions and answers are in the [Issues tab](../../issues).
 # Data
 
 County-level data for the property-tax prediction project. One row is one U.S. county or county equivalent (3,222 rows).

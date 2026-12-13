@@ -1,12 +1,12 @@
 econ3916-final-project
 ## Video
-[Watch the 3-minute brief]https://youtu.be/ao1aeCdH49k?si=7hdo5JPkASzc29Fr
+[Watch the 3-minute brief] https://youtu.be/ao1aeCdH49k?si=7hdo5JPkASzc29Fr
 
 ## Q&A
 Questions and answers are in the [Issues tab](../../issues).
 
 ## Live dashboard
-[Open the dashboard]https://final-project-ml-prediction-project-9vjpyym4xqpkfnm7mwrozo.streamlit.app/#what-property-tax-will-homeowners-pay-in-a-county
+[Open the dashboard] https://final-project-ml-prediction-project-9vjpyym4xqpkfnm7mwrozo.streamlit.app/#what-property-tax-will-homeowners-pay-in-a-county
 
 # Data
 

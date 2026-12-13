@@ -4,6 +4,10 @@ econ3916-final-project
 
 ## Q&A
 Questions and answers are in the [Issues tab](../../issues).
+
+## Live dashboard
+[Open the dashboard]https://final-project-ml-prediction-project-9vjpyym4xqpkfnm7mwrozo.streamlit.app/#what-property-tax-will-homeowners-pay-in-a-county
+
 # Data
 
 County-level data for the property-tax prediction project. One row is one U.S. county or county equivalent (3,222 rows).

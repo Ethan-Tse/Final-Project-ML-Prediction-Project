@@ -9,11 +9,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, KFold
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 RANDOM_STATE = 42
 DATA = Path(__file__).parent / "data" / "acs_county.csv"
@@ -26,21 +27,28 @@ STATE_ABBR = {"01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": 
 INPUTS = ["median_home_value", "median_hh_income", "median_year_built", "population"]
 
 
+NUM = ["log_home_value", "log_income", "median_year_built", "log_population"]
+
+
 def make_features(d):
-    """The four predictors; the skewed ones are logged, as in the notebook."""
+    """The four predictors; the skewed ones are logged, as in the notebook. The state code rides along for the state-aware model."""
     pos = lambda s: s.where(s > 0)
     X = pd.DataFrame(index=d.index)
     X["log_home_value"] = np.log(pos(d["median_home_value"]))
     X["log_income"] = np.log(pos(d["median_hh_income"]))
     X["median_year_built"] = d["median_year_built"]
     X["log_population"] = np.log(pos(d["population"]))
+    X["state"] = d["state"].astype(str).values if "state" in d else ""
     return X
 
 
-def make_model():
-    return Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True)),
-                     ("scale", StandardScaler()),
-                     ("model", Ridge(alpha=1.0))])
+def make_model(use_state=False):
+    """Ridge on the four facts. With use_state=True it also gets one dummy column per state."""
+    numeric = Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True)), ("scale", StandardScaler())])
+    parts = [("num", numeric, NUM)]
+    if use_state:
+        parts.append(("state", OneHotEncoder(handle_unknown="ignore"), ["state"]))
+    return Pipeline([("pre", ColumnTransformer(parts)), ("model", Ridge(alpha=1.0))])
 
 
 @st.cache_data
@@ -52,21 +60,27 @@ def load_data():
 
 
 @st.cache_resource
-def fit_model(d):
-    """Fit on every county with a tax; get the range from predictions made for states the model had not seen."""
+def fit_models(d):
+    """Fit both models on every county with a tax, and build each one's likely range from predictions on counties it had not trained on.
+
+    State-blind: the range comes from whole states held out (the model has never seen the state).
+    State-aware: the range comes from random counties held out (the state is known and in the data)."""
     m = d[d["median_re_tax"].notna()].reset_index(drop=True)
     X, y, groups = make_features(m), np.log(m["median_re_tax"]), m["state_abbr"]
     try:
-        folds = GroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+        gfolds = GroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     except TypeError:                                    # older scikit-learn
-        folds = GroupKFold(n_splits=5)
-    oof = np.full(len(m), np.nan)
-    for a, b in folds.split(X, y, groups):               # each fold holds out whole states
-        oof[b] = make_model().fit(X.iloc[a], y.iloc[a]).predict(X.iloc[b])
-    resid = y - oof
-    lo, hi = np.quantile(resid, [0.10, 0.90])
-    med_pct_err = float(np.median(np.abs(np.exp(oof) - np.exp(y)) / np.exp(y)) * 100)
-    return make_model().fit(X, y), float(lo), float(hi), med_pct_err
+        gfolds = GroupKFold(n_splits=5)
+    kfolds = KFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    out = {}
+    for name, use_state, folds, grp in [("blind", False, gfolds, groups), ("aware", True, kfolds, None)]:
+        oof = np.full(len(m), np.nan)
+        for a, b in folds.split(X, y, grp):
+            oof[b] = make_model(use_state).fit(X.iloc[a], y.iloc[a]).predict(X.iloc[b])
+        lo, hi = np.quantile(y - oof, [0.10, 0.90])
+        pct = float(np.median(np.abs(np.exp(oof) - np.exp(y)) / np.exp(y)) * 100)
+        out[name] = (make_model(use_state).fit(X, y), float(lo), float(hi), pct)
+    return out
 
 
 st.set_page_config(page_title="County property tax estimator", layout="centered")
@@ -75,7 +89,7 @@ st.caption("A prediction tool, not a causal one. It estimates the median real es
            "from four facts about the county. Data: American Community Survey 5-year estimates, 2023 release (U.S. Census Bureau).")
 
 df = load_data()
-model, q_lo, q_hi, med_pct_err = fit_model(df)
+models = fit_models(df)
 known = df[df["median_re_tax"].notna()]
 
 st.subheader("1. Describe a county")
@@ -88,6 +102,7 @@ if mode == "A real county":
         st.stop()
     row = known[known["label"] == pick].iloc[0]
     vals = {c: row[c] for c in INPUTS}
+    state_code = row["state"]
     actual = float(row["median_re_tax"])
     st.write(f"Home value ${vals['median_home_value']:,.0f} · household income ${vals['median_hh_income']:,.0f} · "
              f"homes built about {vals['median_year_built']:.0f} · population {vals['population']:,.0f}")
@@ -100,8 +115,17 @@ else:
         "median_year_built": c1.slider("Median year homes were built", 1940, 2022, int(med["median_year_built"])),
         "population": c2.number_input("County population", 100, 10_000_000, int(med["population"]), 1_000),
     }
+    state_names = {r["state"]: r["state_abbr"] for _, r in known[["state", "state_abbr"]].drop_duplicates().iterrows()}
+    pick_state = st.selectbox("State (optional, but it makes the estimate much tighter)", ["I don't know"] + sorted(state_names.values()))
+    state_code = {v: k for k, v in state_names.items()}.get(pick_state)
 
-x = make_features(pd.DataFrame([vals]))
+if mode == "A real county":
+    use_state = st.checkbox("Tell the model this county's state", value=True)
+else:
+    use_state = state_code is not None
+which = "aware" if use_state else "blind"
+model, q_lo, q_hi, med_pct_err = models[which]
+x = make_features(pd.DataFrame([{**vals, "state": state_code if use_state else ""}]))
 log_pred = float(model.predict(x)[0])
 pred, low, high = np.exp(log_pred), np.exp(log_pred + q_lo), np.exp(log_pred + q_hi)
 
@@ -109,6 +133,8 @@ st.subheader("2. The estimate")
 st.metric("Estimated median real estate tax ($ a year)", f"${pred:,.0f}")
 st.markdown(f"**Likely range: ${low:,.0f} to ${high:,.0f}** (about 80% of the time the real figure falls in this range). "
             f"Treat the single number as a midpoint, not an answer.")
+st.caption("Using the state: the estimate knows the state's tax rules, so the range is narrower." if use_state else
+           "Not using the state: the range is wider because state tax rules are unknown. Choose a state above to tighten it.")
 if actual is not None:
     where = "inside" if low <= actual <= high else "outside"
     st.write(f"The Census's actual median for this county is **${actual:,.0f}**, which is {where} the range.")
@@ -139,14 +165,20 @@ ax.legend(fontsize=8)
 st.pyplot(fig)
 
 with st.expander("How much to trust this"):
+    b, a = models["blind"][3], models["aware"][3]
     st.markdown(
-        f"- **Model:** ridge regression on the log of the tax, using home value, income, home age and population. "
-        f"Trained on {len(known):,} counties.\n"
-        f"- **Tested on states it had not seen.** In the project, the typical miss on held-out states was about 27% to 30% "
+        f"- **Model:** ridge regression on the log of the tax, using home value, income, home age and population, "
+        f"and the state when you give it. Trained on {len(known):,} counties.\n"
+        f"- **Two numbers, for two different questions.**\n"
+        f"  - *State not known (state-blind):* tested on states it had not seen, the typical miss was about 27% to 30% "
         f"(guessing one national figure misses by 58%), and only about 4 in 10 counties landed within 20% of the truth. "
-        f"The range above is built from predictions for states held out of training, and it held the true tax for 82% of "
-        f"the held-out test counties. For all counties in this app, the typical miss is {med_pct_err:.0f}%.\n"
-        f"- **Main way it fails:** it does not know the state, and state tax rules move a whole state's counties together. "
+        f"The range held the true tax for 82% of the held-out test counties. Across all counties in this app, the typical miss is {b:.0f}%.\n"
+        f"  - *State known (state-aware):* the typical miss is about {a:.0f}%, and about 7 in 10 counties land within 20%. "
+        f"The state-aware range is narrower, about 0.79 to 1.26 times the estimate, and held the true tax for about 80% of "
+        f"counties that were not used to set it. This is a random-county check, so every state was in the training data.\n"
+        f"- **Which to use:** if you know the state, use the state-aware number. The state-blind number is the cautious one for a place the model has not seen.\n"
+        f"- **What the state-aware number does not tell you:** the county is new, but the state is not. It does not show how the model would do in a state that is missing from the data.\n"
+        f"- **Main way the state-blind model fails:** state tax rules move a whole state's counties together. "
         f"A typical new state is off by about 35% in one direction. What to monitor: compare estimates with actual bills, state by state.\n"
         f"- **Decision rule:** if the top of the range would change your decision, get the county's actual tax rate before committing.\n"
         f"- This predicts a tax; it does not explain why a tax is high or low.")

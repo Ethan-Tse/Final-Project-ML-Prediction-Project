@@ -5,6 +5,22 @@ https://youtu.be/ao1aeCdH49k?si=7hdo5JPkASzc29Fr
 ## Live dashboard
 https://final-project-ml-prediction-project-9vjpyym4xqpkfnm7mwrozo.streamlit.app/#what-property-tax-will-homeowners-pay-in-a-county
 
+## Results: two numbers for two questions
+
+The model predicts the median real estate tax a homeowner pays in a U.S. county, from four facts (home value, household income, home age, population). I report two results, because the answer depends on whether the user knows the state.
+
+| | State not known (state-blind) | State known (state-aware) |
+|---|---|---|
+| How it was tested | Whole states held out, so the model had never seen the state | Random counties held out; every state is in the training data |
+| Typical miss (median % error) | about 27 to 30% on the 11 held-out test states (about 25% in cross-validation on all counties) | about 11 to 12% in cross-validation |
+| Counties within 20% of the truth | about 4 in 10 | about 7 in 10 |
+| Likely range (80%) | about 0.6 to 1.6 times the estimate; held the true tax for 82% of the held-out test counties | about 0.79 to 1.26 times the estimate; held the true tax for about 78 to 82% of counties not used to set it |
+
+- A tax advisor or someone moving almost always knows the state, so the state-aware number is the better guide for them. The state-blind number is the cautious one for a place the model has not seen, and it shows how much of the error comes from state tax rules.
+- The state-aware test is a random-county split. It shows how well the model does on a new county in a known state, not in a state missing from the data.
+- The dashboard has an optional State input. With a state it uses the state-aware model and the narrower range. Without one it uses the state-blind model and the wider range.
+- This is prediction, not causation.
+
 # Data
 
 County-level data for the property-tax prediction project. One row is one U.S. county or county equivalent (3,222 rows).

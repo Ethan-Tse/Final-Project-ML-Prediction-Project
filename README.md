@@ -19,6 +19,7 @@ The model predicts the median real estate tax a homeowner pays in a U.S. county,
 - A tax advisor or someone moving almost always knows the state, so the state-aware number is the better guide for them. The state-blind number is the cautious one for a place the model has not seen, and it shows how much of the error comes from state tax rules.
 - The state-aware test is a random-county split. It shows how well the model does on a new county in a known state, not in a state missing from the data.
 - The dashboard has an optional State input. With a state it uses the state-aware model and the narrower range. Without one it uses the state-blind model and the wider range.
+- The target is the Census's median tax for a county, so the estimate and range describe the typical home in a county, not one homeowner's bill. Individual homes vary around the median, and this data has no home-level taxes, so I did not measure how much wider the range would be for a single home.
 - This is prediction, not causation.
 
 # Data

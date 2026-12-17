@@ -130,9 +130,9 @@ log_pred = float(model.predict(x)[0])
 pred, low, high = np.exp(log_pred), np.exp(log_pred + q_lo), np.exp(log_pred + q_hi)
 
 st.subheader("2. The estimate")
-st.metric("Estimated median real estate tax ($ a year)", f"${pred:,.0f}")
-st.markdown(f"**Likely range: ${low:,.0f} to ${high:,.0f}** (about 80% of the time the real figure falls in this range). "
-            f"Treat the single number as a midpoint, not an answer.")
+st.metric("Estimated tax for a typical home in the county ($ a year, the county median)", f"${pred:,.0f}")
+st.markdown(f"**Likely range: ${low:,.0f} to ${high:,.0f}** (about 80% of the time the county's median falls in this range). "
+            f"This is a range for the county's typical home, not for one home's bill. Treat the single number as a midpoint, not an answer.")
 st.caption("Using the state: the estimate knows the state's tax rules, so the range is narrower." if use_state else
            "Not using the state: the range is wider because state tax rules are unknown. Choose a state above to tighten it.")
 if actual is not None:
@@ -181,4 +181,6 @@ with st.expander("How much to trust this"):
         f"- **Main way the state-blind model fails:** state tax rules move a whole state's counties together. "
         f"A typical new state is off by about 35% in one direction. What to monitor: compare estimates with actual bills, state by state.\n"
         f"- **Decision rule:** if the top of the range would change your decision, get the county's actual tax rate before committing.\n"
+        f"- **County median, not one home:** the target is the Census's median tax for a county, so the range is for the typical home. "
+        f"Individual homes in a county vary around that median, and this data has no home-level taxes, so the range would be wider for one specific home by an amount I could not measure here.\n"
         f"- This predicts a tax; it does not explain why a tax is high or low.")
